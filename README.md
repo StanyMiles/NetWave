@@ -21,9 +21,21 @@ print(repo.name)  // NetWave
 
 ## Installation
 
-NetWave is a Swift Package Manager library. To try the current checkout, choose **File → Add Package Dependencies → Add Local** in Xcode and select the NetWave folder. In a sibling Swift package, add `.package(path: "../NetWave")` to `dependencies` and `.product(name: "NetWave", package: "NetWave")` to the consuming target.
+In `Package.swift`, add NetWave 2.0.0 to the package’s `dependencies` array.
 
-For published releases, use the [GitHub package URL](https://github.com/StanyMiles/NetWave.git) and select the release you want. The examples here target the code in this checkout.
+```swift
+.package(url: "https://github.com/StanyMiles/NetWave.git", exact: "2.0.0")
+```
+
+Add the library product to the `dependencies` array of each target that imports NetWave.
+
+```swift
+.product(name: "NetWave", package: "NetWave")
+```
+
+In Xcode, choose **File → Add Package Dependencies**, enter `https://github.com/StanyMiles/NetWave.git`, select **Exact Version** and enter **2.0.0**. Add the **NetWave** product to your target.
+
+Upgrading from 1.0? See **Migrating from 1.0** in the [NetWave 2.0.0 release notes](https://github.com/StanyMiles/NetWave/releases/tag/2.0.0).
 
 | Platform | Requirements |
 | --- | --- |
