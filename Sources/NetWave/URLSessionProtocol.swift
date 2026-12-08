@@ -1,23 +1,24 @@
 import Foundation
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
 
-public protocol URLSessionProtocol {
-  func data(
-    for request: URLRequest,
-    delegate: URLSessionTaskDelegate?
-  ) async throws -> (Data, URLResponse)
+/// The part of URLSession used by NetWave. Implement this to supply a test transport.
+public protocol URLSessionProtocol: Sendable {
+    func data(
+        for request: URLRequest,
+        delegate: (any URLSessionTaskDelegate)?
+    ) async throws -> (Data, URLResponse)
 }
 
-extension URLSessionProtocol {
-  public func data(
-    for request: URLRequest,
-    delegate: URLSessionTaskDelegate? = nil
-  ) async throws -> (Data, URLResponse) {
-    try await data(for: request, delegate: delegate)
-  }
+public extension URLSessionProtocol {
+    func data(for request: URLRequest) async throws -> (Data, URLResponse) {
+        try await data(for: request, delegate: nil)
+    }
 }
 
 public extension URLSessionProtocol where Self == URLSession {
-  static var shared: Self { URLSession.shared }
+    static var shared: Self { URLSession.shared }
 }
 
 extension URLSession: URLSessionProtocol {}

@@ -1,82 +1,49 @@
 import Foundation
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
 import NetWave
 
-enum EndpointKinds {
-  enum Test: EndpointKind {
-    static func prepare(
-      _ queryItems: [URLQueryItem]?
-    ) -> [URLQueryItem]? {
-      (queryItems ?? []) + [.init(name: "addedName", value: "addedValue")]
+struct StubSession: URLSessionProtocol {
+    let handler: @Sendable (URLRequest) async throws -> (Data, URLResponse)
+
+    func data(
+        for request: URLRequest,
+        delegate: (any URLSessionTaskDelegate)?
+    ) async throws -> (Data, URLResponse) {
+        try await handler(request)
     }
-  }
 }
 
-extension Endpoint where Kind == EndpointKinds.Test, Response == TestResult {
-  static let testEndpoint: Self = {
-    Endpoint(
-      path: "/path",
-      queryItems: [
-        URLQueryItem(name: "name", value: "value")
-      ],
-      httpMethod: .post
-    )
-  }()
-  
-  static let brokenUrlEndpoint: Self = {
-    Endpoint(path: "this is broken path")
-  }()
+struct Message: Decodable, Equatable {
+    let displayText: String
 }
 
-final class MockURLSession: URLSessionProtocol {
-  var dataResult: (Data, URLResponse) = (Data(), URLResponse())
-  var dataError: Error?
-  
-  func data(
-    for request: URLRequest,
-    delegate: URLSessionTaskDelegate?
-  ) async throws -> (Data, URLResponse) {
-    if let dataError {
-      throw dataError
+let host = URLHost(rawValue: "example.com")
+let endpoint = Endpoint<DefaultEndpointKind, Message>(path: "/messages/1")
+
+func httpResponse(status: Int) -> HTTPURLResponse {
+    HTTPURLResponse(
+        url: URL(string: "https://example.com/messages/1")!,
+        statusCode: status,
+        httpVersion: "HTTP/1.1",
+        headerFields: ["X-Request-ID": "123"]
+    )!
+}
+
+final class MessageProtocol: URLProtocol {
+    override class func canInit(with request: URLRequest) -> Bool { true }
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+
+    override func startLoading() {
+        client?.urlProtocol(
+            self,
+            didReceive: httpResponse(status: 200),
+            cacheStoragePolicy: .notAllowed
+        )
+        client?.urlProtocol(self, didLoad: Data(#"{"displayText":"from URLSession"}"#.utf8))
+        client?.urlProtocolDidFinishLoading(self)
     }
-    return dataResult
-  }
-  
-  struct Invocation {
-    let request: URLRequest
-    let delegate: URLSessionTaskDelegate?
-  }
-}
 
-struct TestResult: Codable, Equatable {
-  let text: String
-}
-
-extension URLResponse {
-  static let success: URLResponse = {
-    HTTPURLResponse(
-      url: URL(string: "example.com")!,
-      statusCode: 200,
-      httpVersion: nil,
-      headerFields: nil
-    )!
-  }()
-  
-  static let badResponse: URLResponse = {
-    HTTPURLResponse(
-      url: URL(string: "example.com")!,
-      statusCode: 404,
-      httpVersion: nil,
-      headerFields: nil
-    )!
-  }()
-}
-
-extension DecodingError: Equatable {
-  public static func == (lhs: DecodingError, rhs: DecodingError) -> Bool {
-    lhs.localizedDescription == rhs.localizedDescription &&
-    lhs.errorDescription == rhs.errorDescription &&
-    lhs.failureReason == rhs.failureReason &&
-    lhs.helpAnchor == rhs.helpAnchor &&
-    lhs.recoverySuggestion == rhs.recoverySuggestion
-  }
+    override func stopLoading() {}
 }
